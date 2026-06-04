@@ -1,0 +1,184 @@
+﻿<?php
+/**
+ * Plugin Name: Panda Indexer-1.5.5
+ * Description: InkrementĂˇlnĂ­ sitemap + whitelist vĂ­ceslovnĂ˝ch nĂˇzvĹŻ + Woo vĂˇhy + PageSpeed (PSI) + WP-Cron + REST. Legacy konvence (bez PSR-4).
+ * Version:     1.5.5
+ * Author:      Panda Dev
+ * Text Domain: panda-indexer
+ */
+
+if (!defined('ABSPATH')) exit;
+
+/** ------------------------------------------------------------------------
+ *  Konstanty
+ * --------------------------------------------------------------------- */
+if (!defined('PANDA_INDEXER_VERSION')) define('PANDA_INDEXER_VERSION', '1.5.5');
+if (!defined('PANDA_INDEXER_DIR'))     define('PANDA_INDEXER_DIR', plugin_dir_path(__FILE__));
+if (!defined('PANDA_INDEXER_URL'))     define('PANDA_INDEXER_URL', plugin_dir_url(__FILE__));
+
+/** ------------------------------------------------------------------------
+ *  PomocnĂˇ require s logem
+ * --------------------------------------------------------------------- */
+if (!function_exists('panda_indexer_safe_require')) {
+    function panda_indexer_safe_require($rel_path) {
+        $file = rtrim(PANDA_INDEXER_DIR, '/\\') . '/' . ltrim($rel_path, '/\\');
+        if (is_readable($file)) {
+            require_once $file;
+        } else {
+            if (defined('WP_DEBUG') && WP_DEBUG) {
+                error_log('[Panda Indexer] Soubor nenalezen: ' . $file);
+            }
+        }
+    }
+}
+
+/** ------------------------------------------------------------------------
+ *  Lokalizace, naÄŤtenĂ­ textdomĂ©ny
+ * --------------------------------------------------------------------- */
+add_action('plugins_loaded', function () {
+    load_plugin_textdomain('panda-indexer', false, dirname(plugin_basename(__FILE__)) . '/languages');
+});
+
+/** ------------------------------------------------------------------------
+ *  VlastnĂ­ cron intervaly
+ * --------------------------------------------------------------------- */
+add_filter('cron_schedules', function(array $schedules) {
+    $schedules['panda_7d']  = array('interval' => DAY_IN_SECONDS * 7,  'display' => __('Panda Indexer â€“ kaĹľdĂ˝ch 7 dnĹŻ', 'panda-indexer'));
+    $schedules['panda_14d'] = array('interval' => DAY_IN_SECONDS * 14, 'display' => __('Panda Indexer â€“ kaĹľdĂ˝ch 14 dnĹŻ', 'panda-indexer'));
+    $schedules['panda_28d'] = array('interval' => DAY_IN_SECONDS * 28, 'display' => __('Panda Indexer â€“ kaĹľdĂ˝ch 28 dnĹŻ', 'panda-indexer'));
+    return $schedules;
+});
+
+/** ------------------------------------------------------------------------
+ *  Aktivace â€“ vĂ˝chozĂ­ options a prvnĂ­ plĂˇn
+ * --------------------------------------------------------------------- */
+register_activation_hook(__FILE__, function () {
+    $defaults = array(
+        'panda_indexer_multisword_enabled' => 1,
+        'panda_indexer_whitelist_enabled'  => 1,
+        'panda_indexer_woo_weights'        => array('category' => 1.0, 'tag' => 0.6),
+        'panda_indexer_pagespeed_enabled'  => 0,
+        'panda_indexer_pagespeed_api_key'  => '',
+        'panda_indexer_sitemap_enabled'    => 1,
+        'panda_indexer_scheduler'          => 'panda_28d', // vĂ˝chozĂ­ interval
+        'panda_indexer_cron_run'           => 'panda_indexer_cron_run',
+        'panda_indexer_version'            => PANDA_INDEXER_VERSION,
+    );
+
+    foreach ($defaults as $k => $v) {
+        if (get_option($k, null) === null) add_option($k, $v);
+    }
+
+    $hook = get_option('panda_indexer_cron_run', 'panda_indexer_cron_run');
+
+    if (!wp_next_scheduled($hook)) {
+        $sched = get_option('panda_indexer_scheduler', 'panda_28d');
+        wp_schedule_event(time() + HOUR_IN_SECONDS, $sched, $hook);
+    }
+});
+
+/** ------------------------------------------------------------------------
+ *  Deaktivace â€“ jen zruĹˇenĂ­ plĂˇnĹŻ (Ăşklid dÄ›lĂˇ uninstall.php)
+ * --------------------------------------------------------------------- */
+register_deactivation_hook(__FILE__, function () {
+    $hook = get_option('panda_indexer_cron_run', 'panda_indexer_cron_run');
+    $ts   = wp_next_scheduled($hook);
+    if ($ts) wp_unschedule_event($ts, $hook);
+});
+
+/** ------------------------------------------------------------------------
+ *  Reakce na zmÄ›nu intervalu v Settings (reschedule)
+ * --------------------------------------------------------------------- */
+add_action('update_option_panda_indexer_scheduler', function($old, $new) {
+    if ($old === $new) return;
+    $hook = get_option('panda_indexer_cron_run', 'panda_indexer_cron_run');
+
+    // zruĹˇ starĂ˝
+    $existing = wp_next_scheduled($hook);
+    if ($existing) wp_unschedule_event($existing, $hook);
+
+    // naplĂˇnuj novĂ˝
+    if (!empty($new)) {
+        wp_schedule_event(time() + HOUR_IN_SECONDS, $new, $hook);
+    }
+}, 10, 2);
+
+/** ------------------------------------------------------------------------
+ *  NaÄŤtenĂ­ modulĹŻ (legacy struktura)
+ * --------------------------------------------------------------------- */
+// Admin notices (HTTP/HTTPS, PSI autopĹ™epĂ­naÄŤ apod.)
+panda_indexer_safe_require('includes/admin/admin-notices.php');
+
+// Admin UI (nastavenĂ­, vĂˇhy, whitelist, pĹ™ehled, odkazy na dalĹˇĂ­ obrazovky)
+panda_indexer_safe_require('includes/admin/admin.php');
+panda_indexer_safe_require('includes/admin/settings-indexer.php');
+panda_indexer_safe_require('includes/admin/plugins-grid.php');
+//panda_indexer_safe_require('includes/admin/notices-indexer.php');
+panda_indexer_safe_require('includes/admin/ajax.php');
+// AnalyzĂ©r vĂ­ceslovnĂ˝ch nĂˇzvĹŻ (whitelist)
+panda_indexer_safe_require('includes/analysis/whitelist-analyzer.php');
+
+// GenerĂˇtor sitemap (inkrementĂˇlnĂ­)
+panda_indexer_safe_require('includes/sitemap/generator.php');
+
+// Cron bÄ›hy indexeru
+panda_indexer_safe_require('includes/cron/runner.php');
+
+// PageSpeed: pĹ™ipojenĂ­ + cron (volitelnĂ©)
+//panda_indexer_safe_require('includes/pagespeed/connection.php');
+panda_indexer_safe_require('includes/pagespeed/pagespeed-cron.php');
+
+// REST API (status, sitemap trigger)
+panda_indexer_safe_require('includes/rest/integrations-status.php');
+panda_indexer_safe_require('includes/rest/test-connection.php');
+
+// Ajax pro admin testy (rychlĂ˝ test pĹ™ipojenĂ­ apod.)
+//panda_indexer_safe_require('includes/ajax/admin-status.php');
+
+// Integrace (napĹ™. WooCommerce)
+panda_indexer_safe_require('includes/integrations/woocommerce-weights.php');
+panda_indexer_safe_require('includes/integrations/detect-related.php');
+panda_indexer_safe_require('includes/integrations/rest-related.php');
+
+
+panda_indexer_safe_require('includes/services/dashboard.php');
+// PomocnĂ© / UI assety (pokud existujĂ­)
+//panda_indexer_safe_require('includes/admin/assets.php');
+
+/** ------------------------------------------------------------------------
+ *  Instalace / Odinstalace â€“ pĹ™ipojenĂ­ hook souborĹŻ
+ *  - install.php  : registruje register_activation_hook (migrace, seed)
+ *  - uninstall.php: registruje register_uninstall_hook  (Ăşklid, zĂˇloha)
+ * --------------------------------------------------------------------- */
+if (is_readable(PANDA_INDEXER_DIR . 'includes/install.php')) {
+    require_once PANDA_INDEXER_DIR . 'includes/install.php';
+}
+if (is_readable(PANDA_INDEXER_DIR . 'uninstall.php')) {
+    require_once PANDA_INDEXER_DIR . 'uninstall.php';
+}
+
+/** ------------------------------------------------------------------------
+ *  Admin init â€“ poslednĂ­ drobnosti zĂˇvislĂ© na admin.php
+ * --------------------------------------------------------------------- */
+add_action('admin_init', function () {
+    // pĹ™Ă­klad: enqueue stylĹŻ/skriptĹŻ jen na strĂˇnkĂˇch Panda Indexer
+    if (isset($_GET['page']) && in_array($_GET['page'], array('panda-indexer', 'panda-indexer-plugins'), true)) {
+        wp_enqueue_style('panda-indexer-admin', PANDA_INDEXER_URL . 'assets/css/admin.css', array(), PANDA_INDEXER_VERSION);
+        wp_enqueue_script('panda-indexer-admin', PANDA_INDEXER_URL . 'assets/js/admin.js', array('jquery'), PANDA_INDEXER_VERSION, true);
+        wp_localize_script('panda-indexer-admin', 'PANDA_INDEXER', array(
+            'ajaxUrl' => admin_url('admin-ajax.php'),
+            'nonce'   => wp_create_nonce('panda_indexer_admin'),
+        ));
+    }
+});
+
+/** ------------------------------------------------------------------------
+ *  Info do footeru (volitelnĂ©)
+ * --------------------------------------------------------------------- */
+add_action('admin_footer', function () {
+    if (!current_user_can('manage_options')) return;
+    if (!isset($_GET['page']) || strpos((string) $_GET['page'], 'panda-indexer') !== 0) return;
+
+    do_action('panda_indexer_admin_footer'); // pro pĹ™Ă­padnĂ© doplĹky
+    echo '<!-- Panda Indexer v' . esc_html(PANDA_INDEXER_VERSION) . ' -->';
+});

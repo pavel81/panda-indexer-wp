@@ -1,0 +1,59 @@
+/* Obecné pole */
+.panda-indexer-field { display:flex; align-items:center; gap:8px; }
+
+/* Tooltip (jednoduchý CSS hover) */
+.panda-tip { position:relative; cursor:help; }
+.panda-tip:hover::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: 150%;
+  background: #23282d;
+  color: #fff;
+  padding: 6px 10px;
+  border-radius: 4px;
+  font-size: 12px;
+  max-width: 320px;
+  white-space: normal;
+  z-index: 1000;
+  box-shadow: 0 2px 10px rgba(0,0,0,.2);
+}
+
+/* GRID: 5 → 4 → 3 → 2 → 1 */
+.panda-plugin-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(220px, 1fr));
+  gap: 14px;
+  margin: 12px 0 4px;
+}
+@media (max-width: 1600px) { .panda-plugin-grid { grid-template-columns: repeat(4, minmax(220px, 1fr)); } }
+@media (max-width: 1200px) { .panda-plugin-grid { grid-template-columns: repeat(3, minmax(220px, 1fr)); } }
+@media (max-width: 900px)  { .panda-plugin-grid { grid-template-columns: repeat(2, minmax(200px, 1fr)); } }
+@media (max-width: 600px)  { .panda-plugin-grid { grid-template-columns: 1fr; } }
+
+/* Karta pluginu */
+.panda-plugin-card {
+  background:#fff; border:1px solid #dcdcde; border-radius:10px;
+  padding:14px 14px 12px; display:flex; flex-direction:column; align-items:center; min-height:230px;
+}
+.panda-plugin-card__icon-wrap {
+  width: 72px; height: 72px; border-radius: 12px; display:flex; align-items:center; justify-content:center;
+  background:#f6f7f7; margin: 2px 0 10px;
+}
+.panda-plugin-card__icon { width:60px; height:60px; object-fit:contain; }
+.panda-plugin-card__icon.dashicons {
+  font-size:40px; width:60px; height:60px; display:flex; align-items:center; justify-content:center;
+}
+.panda-plugin-card__body { text-align:center; width:100%; }
+.panda-plugin-card__title { font-weight:600; margin-bottom:6px; }
+.panda-plugin-card__desc { color:#50575e; font-size:13px; line-height:1.45; min-height:40px; }
+.panda-plugin-card__meta { display:flex; align-items:center; justify-content:center; gap:10px; margin-top:10px; flex-wrap:wrap; }
+.panda-plugin-card__check { display:flex; align-items:center; gap:6px; }
+
+.panda-badge { display:inline-block; padding:2px 8px; font-size:12px; border-radius:999px; background:#e5e7eb; color:#111; }
+.panda-badge.active { background:#e6f4ea; color:#0f5132; border:1px solid #badbcc; }
+.panda-indexer-actionbox .button[disabled] {
+  opacity: .6;
+  pointer-events: none;
+}

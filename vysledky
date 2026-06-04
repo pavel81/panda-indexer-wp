@@ -1,0 +1,14 @@
+includes\admin\admin.php:51:if (!function_exists('panda_indexer_detect_related')) {
+includes\admin\admin.php:52:    function panda_indexer_detect_related(): array {
+includes\admin\admin.php:221:    $det = panda_indexer_detect_related();
+includes\admin\admin.php:233:    $det = panda_indexer_detect_related();
+includes\admin\admin.php:240:    $det = panda_indexer_detect_related();
+includes\admin\admin.php:249:    $det = panda_indexer_detect_related();
+includes\admin\admin.php:255:    $det = panda_indexer_detect_related();
+includes\admin\settings-indexer.php:43:    if (!function_exists('panda_indexer_detect_related')) {
+includes\admin\settings-indexer.php:46:    $det = panda_indexer_detect_related();
+includes\integrations\detect-related.php:13:function panda_indexer_detect_related_plugins(): array {
+includes\integrations\detect-related.php:37:    $d = panda_indexer_detect_related_plugins();
+includes\rest\integrations-status.php:12:            if (!function_exists('panda_indexer_detect_related')) {
+includes\rest\integrations-status.php:17:            $related = function_exists('panda_indexer_detect_related')
+includes\rest\integrations-status.php:18:                ? panda_indexer_detect_related()
